@@ -105,18 +105,36 @@ class SolicitudRegistroListView(APIView):
 
 
 class SolicitudRegistroDetailView(APIView):
-    # Aprobar o rechazar solicitudes es potestad exclusiva del administrador.
-    permission_classes = [EsAdmin]
+    # El administrador resuelve cualquier solicitud. El jefe de ruta puede
+    # aprobar/rechazar únicamente las altas de choferes y los cambios de ruta
+    # de su propia subruta (las solicitudes de jefes las resuelve el admin).
+    permission_classes = [EsAdminOJefeRuta]
 
     @extend_schema(request=ResolverSolicitudSerializer, responses=SolicitudRegistroSerializer)
     def patch(self, request, solicitud_id: int):
+        usuario = request.user
+        rol = getattr(usuario, "rol", "")
+
+        # Validación de propiedad para el jefe de ruta antes de resolver: solo
+        # puede actuar sobre las solicitudes visibles en su propia subruta.
+        if rol == "JEFE_RUTA":
+            subruta_jefe = getattr(usuario, "subruta_id", None)
+            visibles = listar_solicitudes_use_case().ejecutar(
+                ListarSolicitudesDTO(rol="JEFE_RUTA", subruta_id=subruta_jefe)
+            )
+            if not any(s.id == solicitud_id for s in visibles):
+                return Response(
+                    {"exito": False, "mensaje": "Usted no tiene permiso para realizar esta acción."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
         datos = ResolverSolicitudSerializer(data=request.data)
         datos.is_valid(raise_exception=True)
-        solicitud = resolver_solicitud_use_case().ejecutar(
+        solicitud_resuelta = resolver_solicitud_use_case().ejecutar(
             solicitud_id,
             ResolverSolicitudDTO(
                 estado=datos.validated_data["estado"],
                 usuario_asignado=datos.validated_data.get("usuarioAsignado"),
             ),
         )
-        return Response(_solicitud_json(solicitud))
+        return Response(_solicitud_json(solicitud_resuelta))
