@@ -586,3 +586,52 @@ def test_listar_jefe_no_ve_solicitudes_destinadas_al_admin(repos):
     )
     uc = ListarSolicitudesUseCase(repos.solicitudes)
     assert uc.ejecutar(ListarSolicitudesDTO(rol="JEFE_RUTA", subruta_id=1)) == []
+
+
+def _cambio_subruta_pendiente(repos, uid, user, linea, subruta_id):
+    return repos.solicitudes.save(
+        SolicitudRegistro(
+            id=None,
+            tipo=TipoSolicitud.CAMBIO_RUTA,
+            dni=user.dni,
+            nombre_completo=user.nombre,
+            estado=EstadoSolicitud.PENDIENTE,
+            creado_en=datetime.now(UTC),
+            usuario_id=uid,
+            linea_solicitada_id=linea.id,
+            subruta_solicitada_id=subruta_id,
+        )
+    )
+
+
+def test_resolver_cambio_subruta_actualiza_subruta_y_cierra_turno_anterior(repos):
+    linea = _linea(repos)
+    repos.subrutas.seed(Subruta(id=10, codigo="SR-10", nombre="SR 10", linea_codigo="L1"))
+    repos.subrutas.seed(Subruta(id=11, codigo="SR-11", nombre="SR 11", linea_codigo="L1"))
+    uid, user = _user(repos, rol=Rol.CHOFER, linea_id=linea.id)
+    repos.usuarios.save(user, linea_id=linea.id, subruta_id=10)
+    repos.usuarios.turnos_activos[uid] = 10
+    s = _cambio_subruta_pendiente(repos, uid, user, linea, 11)
+    uc = ResolverSolicitudUseCase(
+        repos.solicitudes, repos.usuarios, repos.lineas, repos.transacciones, repos.subrutas
+    )
+
+    uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"))
+
+    assert repos.usuarios.find_by_id(uid).subruta_id == 11
+    assert uid not in repos.usuarios.turnos_activos
+
+
+def test_resolver_cambio_subruta_conserva_turno_de_la_misma_subruta(repos):
+    linea = _linea(repos)
+    repos.subrutas.seed(Subruta(id=11, codigo="SR-11", nombre="SR 11", linea_codigo="L1"))
+    uid, user = _user(repos, rol=Rol.CHOFER, linea_id=linea.id)
+    repos.usuarios.turnos_activos[uid] = 11
+    s = _cambio_subruta_pendiente(repos, uid, user, linea, 11)
+    uc = ResolverSolicitudUseCase(
+        repos.solicitudes, repos.usuarios, repos.lineas, repos.transacciones, repos.subrutas
+    )
+
+    uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"))
+
+    assert repos.usuarios.turnos_activos[uid] == 11

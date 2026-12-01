@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
 from django.db.models import F
 
 from src.domain.entities.usuario import Usuario
@@ -106,6 +106,22 @@ class DjangoUsuarioRepository(UsuarioRepository):
         fila.save(update_fields=["subruta_id"])
         modelo = UsuarioModel.objects.filter(id=usuario_id).first()
         return self._to_domain(modelo) if modelo else None
+
+    def finalizar_turno_activo_fuera_de_subruta(self, usuario_id: UUID, subruta_id: int) -> int:
+        # La app toma la subruta del turno activo antes que la de usuario_linea:
+        # si el turno sigue en la subruta anterior, el cambio aprobado no se ve.
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                update asignacion_turno
+                set estado = 'FINALIZADO', hora_fin = now()
+                where chofer_id = %s
+                  and estado in ('EN_RUTA', 'PROGRAMADO')
+                  and subruta_id is distinct from %s
+                """,
+                [usuario_id, subruta_id],
+            )
+            return cursor.rowcount
 
     def update_login_state(
         self,

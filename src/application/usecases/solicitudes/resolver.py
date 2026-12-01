@@ -88,6 +88,10 @@ class ResolverSolicitudUseCase:
                     linea_id=solicitud.linea_solicitada_id,
                     subruta_id=solicitud.subruta_solicitada_id,
                 )
+                if solicitud.subruta_solicitada_id is not None:
+                    self._usuarios.finalizar_turno_activo_fuera_de_subruta(
+                        usuario.id, solicitud.subruta_solicitada_id
+                    )
                 resuelta = replace(
                     solicitud,
                     estado=EstadoSolicitud.APROBADA,

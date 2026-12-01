@@ -16,7 +16,7 @@ from src.infrastructure.container import (
     listar_solicitudes_use_case,
     resolver_solicitud_use_case,
 )
-from src.presentation.permissions import EsAdmin, EsAdminOJefeRuta
+from src.presentation.permissions import EsAdminOJefeRuta
 from src.presentation.serializers.solicitud_registro import (
     CrearCambioRutaSerializer,
     ResolverSolicitudSerializer,

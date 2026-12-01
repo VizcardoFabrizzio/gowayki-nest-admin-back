@@ -323,6 +323,7 @@ class FakeUsuarioRepository(UsuarioRepository):
         self._auth: dict[UUID, CredencialesUsuario] = {}
         self._lineas_rel: dict[UUID, int | None] = {}
         self._subrutas_rel: dict[UUID, int | None] = {}
+        self.turnos_activos: dict[UUID, int | None] = {}
         self._lineas = lineas
 
     def _linea_info(
@@ -433,6 +434,12 @@ class FakeUsuarioRepository(UsuarioRepository):
             return None
         self._subrutas_rel[usuario_id] = subruta_id
         return self.find_by_id(usuario_id)
+
+    def finalizar_turno_activo_fuera_de_subruta(self, usuario_id: UUID, subruta_id: int) -> int:
+        if usuario_id in self.turnos_activos and self.turnos_activos[usuario_id] != subruta_id:
+            del self.turnos_activos[usuario_id]
+            return 1
+        return 0
 
     def update_login_state(
         self,

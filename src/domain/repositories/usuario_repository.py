@@ -55,6 +55,11 @@ class UsuarioRepository(ABC):
         pass
 
     @abstractmethod
+    def finalizar_turno_activo_fuera_de_subruta(self, usuario_id: UUID, subruta_id: int) -> int:
+        """Cierra el turno activo del chofer si opera otra subruta. Devuelve los turnos cerrados."""
+        pass
+
+    @abstractmethod
     def update_login_state(
         self,
         usuario_id: UUID,
