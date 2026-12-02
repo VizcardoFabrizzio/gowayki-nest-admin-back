@@ -9,6 +9,9 @@ from src.application.usecases.puntos_control.listar import ListarPuntosControlUs
 from src.application.usecases.solicitudes.crear_cambio_ruta import CrearCambioRutaUseCase
 from src.application.usecases.solicitudes.listar import ListarSolicitudesUseCase
 from src.application.usecases.solicitudes.resolver import ResolverSolicitudUseCase
+from src.application.usecases.sos.actualizar_estado import ActualizarEstadoAlertaUseCase
+from src.application.usecases.sos.crear import CrearAlertaSOSUseCase
+from src.application.usecases.sos.listar import ListarAlertasSOSUseCase
 from src.application.usecases.unidades.actualizar import ActualizarUnidadUseCase
 from src.application.usecases.unidades.crear import CrearUnidadUseCase
 from src.application.usecases.unidades.eliminar import EliminarUnidadUseCase
@@ -17,11 +20,17 @@ from src.application.usecases.unidades.listar_por_linea import ListarUnidadesPor
 from src.application.usecases.usuarios.actualizar_rol import ActualizarRolUseCase
 from src.application.usecases.usuarios.eliminar import EliminarUsuarioUseCase
 from src.application.usecases.usuarios.listar import ListarUsuariosUseCase
+from src.domain.repositories.alerta_incidencia_repository import (
+    AlertaIncidenciaRepository,
+)
 from src.domain.repositories.linea_repository import LineaRepository
 from src.domain.repositories.punto_control_repository import PuntoControlRepository
 from src.domain.repositories.solicitud_registro_repository import SolicitudRegistroRepository
 from src.domain.repositories.unidad_repository import UnidadRepository
 from src.domain.repositories.usuario_repository import UsuarioRepository
+from src.infrastructure.repositories.django_alerta_incidencia_repository import (
+    DjangoAlertaIncidenciaRepository,
+)
 from src.infrastructure.repositories.django_linea_repository import DjangoLineaRepository
 from src.infrastructure.repositories.django_punto_control_repository import (
     DjangoPuntoControlRepository,
@@ -75,6 +84,26 @@ def unidad_repository() -> UnidadRepository:
 
 def punto_control_repository() -> PuntoControlRepository:
     return DjangoPuntoControlRepository()
+
+
+def alerta_incidencia_repository() -> AlertaIncidenciaRepository:
+    return DjangoAlertaIncidenciaRepository()
+
+
+def crear_alerta_sos_use_case() -> CrearAlertaSOSUseCase:
+    return CrearAlertaSOSUseCase(
+        alerta_incidencia_repository(),
+        usuario_repository(),
+        unidad_repository(),
+    )
+
+
+def listar_alertas_sos_use_case() -> ListarAlertasSOSUseCase:
+    return ListarAlertasSOSUseCase(alerta_incidencia_repository())
+
+
+def actualizar_estado_alerta_use_case() -> ActualizarEstadoAlertaUseCase:
+    return ActualizarEstadoAlertaUseCase(alerta_incidencia_repository())
 
 
 def listar_lineas_use_case() -> ListarLineasUseCase:
