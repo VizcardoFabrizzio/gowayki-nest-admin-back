@@ -15,6 +15,9 @@ from src.application.usecases.puntos_control.listar import ListarPuntosControlUs
 from src.application.usecases.solicitudes.crear_cambio_ruta import CrearCambioRutaUseCase
 from src.application.usecases.solicitudes.listar import ListarSolicitudesUseCase
 from src.application.usecases.solicitudes.resolver import ResolverSolicitudUseCase
+from src.application.usecases.sos.actualizar_estado import ActualizarEstadoAlertaUseCase
+from src.application.usecases.sos.crear import CrearAlertaSOSUseCase
+from src.application.usecases.sos.listar import ListarAlertasSOSUseCase
 from src.application.usecases.unidades.actualizar import ActualizarUnidadUseCase
 from src.application.usecases.unidades.crear import CrearUnidadUseCase
 from src.application.usecases.unidades.eliminar import EliminarUnidadUseCase
@@ -47,6 +50,7 @@ def api(monkeypatch, repos):
     import src.presentation.views.linea as vl
     import src.presentation.views.punto_control as vp
     import src.presentation.views.solicitud_registro as vs
+    import src.presentation.views.sos as vsos
     import src.presentation.views.unidad as vu
     import src.presentation.views.usuario as vus
 
@@ -68,6 +72,12 @@ def api(monkeypatch, repos):
     vs.resolver_solicitud_use_case = lambda: ResolverSolicitudUseCase(
         r.solicitudes, r.usuarios, r.lineas
     )
+
+    vsos.crear_alerta_sos_use_case = lambda: CrearAlertaSOSUseCase(
+        r.alertas, r.usuarios, r.unidades
+    )
+    vsos.listar_alertas_sos_use_case = lambda: ListarAlertasSOSUseCase(r.alertas)
+    vsos.actualizar_estado_alerta_use_case = lambda: ActualizarEstadoAlertaUseCase(r.alertas)
 
     vu.listar_unidades_use_case = lambda: ListarUnidadesUseCase(r.unidades)
     vu.crear_unidad_use_case = lambda: CrearUnidadUseCase(r.unidades, r.lineas)
