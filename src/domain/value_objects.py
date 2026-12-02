@@ -43,6 +43,24 @@ class EstadoSolicitud(StrEnum):
     RECHAZADA = "RECHAZADA"
 
 
+class TipoAlerta(StrEnum):
+    EMERGENCIA_SOS = "EMERGENCIA_SOS"
+    ACCIDENTE = "ACCIDENTE"
+    TRAFICO_DESVIO = "TRAFICO_DESVIO"
+    MECANICA = "MECANICA"
+
+
+class OrigenDisparo(StrEnum):
+    BOTON_BLE_FISICO = "BOTON_BLE_FISICO"
+    APP_PANTALLA = "APP_PANTALLA"
+
+
+class EstadoAlerta(StrEnum):
+    ACTIVA = "ACTIVA"
+    ATENDIDA = "ATENDIDA"
+    CERRADA = "CERRADA"
+
+
 @dataclass(frozen=True)
 class Dni:
     valor: str

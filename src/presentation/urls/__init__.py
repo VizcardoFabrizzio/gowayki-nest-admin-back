@@ -9,4 +9,5 @@ urlpatterns = [
     path("", include("src.presentation.urls.linea")),
     path("", include("src.presentation.urls.unidad")),
     path("", include("src.presentation.urls.solicitud_registro")),
+    path("", include("src.presentation.urls.sos")),
 ]

@@ -1,3 +1,4 @@
+from src.infrastructure.models.alerta_incidencia import AlertaIncidencia
 from src.infrastructure.models.linea import Linea
 from src.infrastructure.models.punto_control import PuntoControl
 from src.infrastructure.models.solicitud_registro import SolicitudRegistro
@@ -12,4 +13,5 @@ __all__ = [
     "Linea",
     "Unidad",
     "PuntoControl",
+    "AlertaIncidencia",
 ]

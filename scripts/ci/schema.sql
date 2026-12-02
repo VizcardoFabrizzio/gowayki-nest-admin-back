@@ -73,3 +73,18 @@ CREATE TABLE "solicitud_registro" (
   "creado_en" text,
   "actualizado_en" text
 );
+
+DROP TABLE IF EXISTS "alerta_incidencia" CASCADE;
+CREATE TABLE "alerta_incidencia" (
+  "id" text,
+  "chofer_id" text,
+  "unidad_id" text,
+  "tipo" text,
+  "origen_disparo" text,
+  "ubicacion" text,
+  "descripcion" text,
+  "audio_url" text,
+  "estado" text,
+  "created_at" text,
+  "expira_at" text
+);
