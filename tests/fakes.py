@@ -1,13 +1,17 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
+from src.domain.entities.alerta_incidencia import AlertaIncidencia
 from src.domain.entities.linea import Linea
 from src.domain.entities.punto_control import PuntoControl
 from src.domain.entities.solicitud_registro import SolicitudRegistro
 from src.domain.entities.unidad import Unidad
 from src.domain.entities.usuario import Usuario
 from src.domain.exceptions import ConflictoError
+from src.domain.repositories.alerta_incidencia_repository import (
+    AlertaIncidenciaRepository,
+)
 from src.domain.repositories.linea_repository import LineaRepository
 from src.domain.repositories.punto_control_repository import PuntoControlRepository
 from src.domain.repositories.solicitud_registro_repository import (
@@ -18,7 +22,7 @@ from src.domain.repositories.usuario_repository import (
     CredencialesUsuario,
     UsuarioRepository,
 )
-from src.domain.value_objects import Rol
+from src.domain.value_objects import EstadoAlerta, Rol
 
 
 @dataclass
@@ -28,6 +32,7 @@ class Repos:
     unidades: "FakeUnidadRepository"
     puntos: "FakePuntoControlRepository"
     solicitudes: "FakeSolicitudRegistroRepository"
+    alertas: "FakeAlertaIncidenciaRepository"
 
 
 def make_repos() -> Repos:
@@ -36,12 +41,14 @@ def make_repos() -> Repos:
     usuarios = FakeUsuarioRepository(lineas)
     puntos = FakePuntoControlRepository(lineas)
     solicitudes = FakeSolicitudRegistroRepository()
+    alertas = FakeAlertaIncidenciaRepository()
     return Repos(
         usuarios=usuarios,
         lineas=lineas,
         unidades=unidades,
         puntos=puntos,
         solicitudes=solicitudes,
+        alertas=alertas,
     )
 
 
@@ -212,6 +219,34 @@ class FakeSolicitudRegistroRepository(SolicitudRegistroRepository):
             if s.dni == dni and s.estado.value == "PENDIENTE":
                 return s
         return None
+
+
+class FakeAlertaIncidenciaRepository(AlertaIncidenciaRepository):
+    def __init__(self) -> None:
+        self._items: dict[UUID, AlertaIncidencia] = {}
+
+    def find_all(self, estado: EstadoAlerta | None = None) -> list[AlertaIncidencia]:
+        alertas = sorted(self._items.values(), key=lambda alerta: alerta.created_at, reverse=True)
+        if estado is None:
+            return alertas
+        return [alerta for alerta in alertas if alerta.estado is estado]
+
+    def find_by_id(self, alerta_id: UUID) -> AlertaIncidencia | None:
+        return self._items.get(alerta_id)
+
+    def save(self, alerta: AlertaIncidencia) -> AlertaIncidencia:
+        alerta_id = alerta.id or uuid4()
+        guardada = replace(alerta, id=alerta_id)
+        self._items[alerta_id] = guardada
+        return guardada
+
+    def update_estado(self, alerta_id: UUID, estado: EstadoAlerta) -> AlertaIncidencia | None:
+        alerta = self._items.get(alerta_id)
+        if alerta is None:
+            return None
+        actualizada = replace(alerta, estado=estado)
+        self._items[alerta_id] = actualizada
+        return actualizada
 
 
 class FakeUsuarioRepository(UsuarioRepository):
