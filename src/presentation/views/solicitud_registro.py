@@ -99,5 +99,6 @@ class SolicitudRegistroDetailView(APIView):
                 estado=datos.validated_data["estado"],
                 usuario_asignado=datos.validated_data.get("usuarioAsignado"),
             ),
+            request.user.usuario,
         )
         return Response(_solicitud_json(solicitud))

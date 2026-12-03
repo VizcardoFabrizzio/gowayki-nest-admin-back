@@ -1,4 +1,5 @@
 from src.application.usecases.auth.login import LoginUseCase
+from src.application.usecases.auth.logout import LogoutUseCase
 from src.application.usecases.auth.registro import RegistroUseCase
 from src.application.usecases.lineas.actualizar import ActualizarLineaUseCase
 from src.application.usecases.lineas.crear import CrearLineaUseCase
@@ -52,6 +53,10 @@ def solicitud_registro_repository() -> SolicitudRegistroRepository:
 
 def login_use_case() -> LoginUseCase:
     return LoginUseCase(usuario_repository(), solicitud_registro_repository())
+
+
+def logout_use_case() -> LogoutUseCase:
+    return LogoutUseCase(usuario_repository())
 
 
 def registro_use_case() -> RegistroUseCase:

@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from src.application.dtos.solicitud_registro import (
     CrearCambioRutaDTO,
@@ -15,12 +16,13 @@ from src.application.usecases.solicitudes.resolver import ResolverSolicitudUseCa
 from src.domain.entities.linea import Linea
 from src.domain.entities.solicitud_registro import SolicitudRegistro
 from src.domain.entities.usuario import Usuario
-from src.domain.exceptions import ConflictoError, ValidacionError
+from src.domain.exceptions import AccesoDenegadoError, ConflictoError, ValidacionError
 from src.domain.value_objects import EstadoSolicitud, Rol, TipoSolicitud
+from src.infrastructure.security.jwt import generar_token
 from src.infrastructure.security.pin_hasher import PinHasher
 
 
-def _linea(repos, nombre="L1"):
+def _linea(repos, nombre="Línea C2"):
     return repos.lineas.save(
         Linea(
             id=None,
@@ -34,13 +36,20 @@ def _linea(repos, nombre="L1"):
     )
 
 
-def _user(repos, rol=Rol.JEFE_RUTA, dni="12345678", linea_id=None):
+def _user(
+    repos,
+    rol=Rol.JEFE_RUTA,
+    dni="78925678",
+    linea_id=None,
+    nombre="Diego Salazar",
+    telefono="987654321",
+):
     uid = uuid4()
     user = Usuario(
         id=uid,
-        nombre="U",
+        nombre=nombre,
         dni=dni,
-        telefono="900000000",
+        telefono=telefono,
         email=None,
         foto_url=None,
         rol=rol,
@@ -50,6 +59,32 @@ def _user(repos, rol=Rol.JEFE_RUTA, dni="12345678", linea_id=None):
     )
     repos.usuarios.seed(user, PinHasher.hash("1234"), linea_id=linea_id)
     return uid, user
+
+
+def _solicitud(
+    tipo,
+    dni="73456789",
+    nombre="Solicitante de prueba",
+    telefono="987651234",
+    estado=EstadoSolicitud.PENDIENTE,
+    linea_id=None,
+    usuario_id=None,
+    email=None,
+    pin_hash="hash",
+):
+    return SolicitudRegistro(
+        id=None,
+        tipo=tipo,
+        dni=dni,
+        nombre_completo=nombre,
+        estado=estado,
+        creado_en=datetime.now(UTC),
+        telefono=telefono,
+        email=email,
+        usuario_id=usuario_id,
+        pin_hash=pin_hash,
+        linea_solicitada_id=linea_id,
+    )
 
 
 def test_listar_admin_filtra_chofer(repos):
@@ -124,102 +159,106 @@ def test_crear_cambio_ruta_tipo_invalido(repos):
 
 
 def test_resolver_rechazar(repos):
-    s = repos.solicitudes.save(
-        SolicitudRegistro(
-            id=None,
-            tipo=TipoSolicitud.JEFE_RUTA,
-            dni="33333333",
-            nombre_completo="J",
-            estado=EstadoSolicitud.PENDIENTE,
-            creado_en=datetime.now(UTC),
-            telefono="900000002",
-            pin_hash="hash",
-            linea_solicitada_id=None,
-        )
-    )
+    s = repos.solicitudes.save(_solicitud(TipoSolicitud.JEFE_RUTA))
+    _, admin = _user(repos, rol=Rol.ADMIN)
     uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
-    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="RECHAZADA"))
+    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="RECHAZADA"), admin)
     assert res.estado == EstadoSolicitud.RECHAZADA
 
 
 def test_resolver_ya_resuelta(repos):
-    s = repos.solicitudes.save(
-        SolicitudRegistro(
-            id=None,
-            tipo=TipoSolicitud.JEFE_RUTA,
-            dni="33333333",
-            nombre_completo="J",
-            estado=EstadoSolicitud.APROBADA,
-            creado_en=datetime.now(UTC),
-            telefono="900000002",
-        )
-    )
+    s = repos.solicitudes.save(_solicitud(TipoSolicitud.JEFE_RUTA, estado=EstadoSolicitud.APROBADA))
+    _, admin = _user(repos, rol=Rol.ADMIN)
     uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
     with pytest.raises(ConflictoError):
-        uc.ejecutar(s.id, ResolverSolicitudDTO(estado="RECHAZADA"))
+        uc.ejecutar(s.id, ResolverSolicitudDTO(estado="RECHAZADA"), admin)
 
 
 def test_resolver_aprobar_jefe_ruta_crea_usuario(repos):
     linea = _linea(repos)
     s = repos.solicitudes.save(
-        SolicitudRegistro(
-            id=None,
-            tipo=TipoSolicitud.JEFE_RUTA,
+        _solicitud(
+            TipoSolicitud.JEFE_RUTA,
             dni="44444444",
-            nombre_completo="Jefe",
-            estado=EstadoSolicitud.PENDIENTE,
-            creado_en=datetime.now(UTC),
-            telefono="900000003",
-            email="j@x.com",
-            pin_hash="hashpin",
-            linea_solicitada_id=linea.id,
+            nombre="Jefe Nuevo",
+            email="jefe@ejemplo.com",
+            linea_id=linea.id,
         )
     )
+    _, admin = _user(repos, rol=Rol.ADMIN)
     uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
-    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"))
+    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"), admin)
     assert res.estado == EstadoSolicitud.APROBADA
-    # usuario creado
     assert repos.usuarios.find_by_dni("44444444") is not None
 
 
 def test_resolver_aprobar_sin_pin(repos):
-    s = repos.solicitudes.save(
-        SolicitudRegistro(
-            id=None,
-            tipo=TipoSolicitud.JEFE_RUTA,
-            dni="55555555",
-            nombre_completo="J",
-            estado=EstadoSolicitud.PENDIENTE,
-            creado_en=datetime.now(UTC),
-            telefono="900000004",
-            pin_hash=None,
-            linea_solicitada_id=None,
-        )
-    )
+    s = repos.solicitudes.save(_solicitud(TipoSolicitud.JEFE_RUTA, pin_hash=None))
+    _, admin = _user(repos, rol=Rol.ADMIN)
     uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
     with pytest.raises(ValidacionError):
-        uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"))
+        uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"), admin)
 
 
 def test_resolver_cambio_ruta_aprueba(repos):
-    uid, user = _user(repos, linea_id=1)
-    l2 = _linea(repos, nombre="L2")
+    linea_actual = _linea(repos, "Línea C2")
+    linea_nueva = _linea(repos, "Línea C3")
+    uid, jefe = _user(repos, linea_id=linea_actual.id)
     s = repos.solicitudes.save(
-        SolicitudRegistro(
-            id=None,
-            tipo=TipoSolicitud.CAMBIO_RUTA,
-            dni=user.dni,
-            nombre_completo=user.nombre,
-            estado=EstadoSolicitud.PENDIENTE,
-            creado_en=datetime.now(UTC),
-            telefono=user.telefono,
+        _solicitud(
+            TipoSolicitud.CAMBIO_RUTA,
+            dni=jefe.dni,
+            nombre=jefe.nombre,
+            telefono=jefe.telefono,
             usuario_id=uid,
-            linea_solicitada_id=l2.id,
+            linea_id=linea_nueva.id,
+            pin_hash=None,
         )
     )
+    _, admin = _user(
+        repos,
+        rol=Rol.ADMIN,
+        dni="70123456",
+        nombre="Lucia Mendoza",
+        telefono="987650123",
+    )
     uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
-    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"))
+    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"), admin)
     assert res.estado == EstadoSolicitud.APROBADA
+
+
+@pytest.mark.parametrize(
+    "tipo, rol_actor, otra_linea",
+    [
+        (TipoSolicitud.CHOFER, Rol.JEFE_RUTA, True),
+        (TipoSolicitud.CAMBIO_RUTA, Rol.JEFE_RUTA, False),
+        (TipoSolicitud.JEFE_RUTA, Rol.JEFE_RUTA, False),
+        (TipoSolicitud.CHOFER, Rol.CHOFER, False),
+    ],
+)
+def test_resolver_sin_permiso(repos, tipo, rol_actor, otra_linea):
+    linea_actor = _linea(repos, "Línea C2")
+    linea_solicitud = _linea(repos, "Línea C3") if otra_linea else linea_actor
+    usuario_id = None
+    if tipo is TipoSolicitud.CAMBIO_RUTA:
+        usuario_id, _ = _user(repos, linea_id=linea_actor.id)
+
+    s = repos.solicitudes.save(_solicitud(tipo, linea_id=linea_solicitud.id, usuario_id=usuario_id))
+    _, actor = _user(repos, rol=rol_actor, linea_id=linea_actor.id)
+    uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
+
+    with pytest.raises(AccesoDenegadoError):
+        uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"), actor)
+
+
+def test_resolver_jefe_misma_linea_aprueba(repos):
+    linea = _linea(repos, "Línea C2")
+    s = repos.solicitudes.save(_solicitud(TipoSolicitud.CHOFER, dni="74567890", linea_id=linea.id))
+    _, jefe = _user(repos, rol=Rol.JEFE_RUTA, linea_id=linea.id)
+    uc = ResolverSolicitudUseCase(repos.solicitudes, repos.usuarios, repos.lineas)
+    res = uc.ejecutar(s.id, ResolverSolicitudDTO(estado="APROBADA"), jefe)
+    assert res.estado == EstadoSolicitud.APROBADA
+    assert repos.usuarios.find_by_dni("74567890") is not None
 
 
 # ---------- api ----------
@@ -247,7 +286,6 @@ def test_api_crear_cambio_ruta(api):
     repos, client = api
     uid, user = _user(repos)
     linea = _linea(repos)
-    from src.infrastructure.security.jwt import generar_token
 
     token = generar_token(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
@@ -266,18 +304,42 @@ def test_api_resolver_solicitud(api):
     repos, client = api
     linea = _linea(repos)
     s = repos.solicitudes.save(
-        SolicitudRegistro(
-            id=None,
-            tipo=TipoSolicitud.JEFE_RUTA,
+        _solicitud(
+            TipoSolicitud.JEFE_RUTA,
             dni="44444444",
-            nombre_completo="Jefe",
-            estado=EstadoSolicitud.PENDIENTE,
-            creado_en=datetime.now(UTC),
-            telefono="900000003",
-            email="j@x.com",
-            pin_hash="hashpin",
-            linea_solicitada_id=linea.id,
+            nombre="Jefe Nuevo",
+            email="jefe@ejemplo.com",
+            linea_id=linea.id,
         )
     )
     resp = client.patch(f"/api/solicitudes-registro/{s.id}", {"estado": "APROBADA"}, format="json")
     assert resp.status_code == status.HTTP_200_OK
+
+
+@pytest.mark.parametrize(
+    "tipo, otra_linea",
+    [
+        (TipoSolicitud.CHOFER, True),
+        (TipoSolicitud.CAMBIO_RUTA, False),
+    ],
+)
+def test_api_resolver_solicitud_jefe_denegado(api, tipo, otra_linea):
+    repos, _ = api
+    linea_jefe = _linea(repos, "Línea C2")
+    linea_solicitud = _linea(repos, "Línea C3") if otra_linea else linea_jefe
+    usuario_id = None
+    if tipo is TipoSolicitud.CAMBIO_RUTA:
+        usuario_id, _ = _user(repos, linea_id=linea_jefe.id)
+
+    s = repos.solicitudes.save(_solicitud(tipo, linea_id=linea_solicitud.id, usuario_id=usuario_id))
+    _, jefe = _user(repos, rol=Rol.JEFE_RUTA, linea_id=linea_jefe.id)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {generar_token(jefe)}")
+    resp = client.patch(f"/api/solicitudes-registro/{s.id}", {"estado": "APROBADA"}, format="json")
+    assert resp.status_code == status.HTTP_403_FORBIDDEN
+
+
+def test_api_resolver_solicitud_sin_token(api):
+    client = APIClient()
+    resp = client.patch("/api/solicitudes-registro/1", {"estado": "APROBADA"}, format="json")
+    assert resp.status_code == status.HTTP_401_UNAUTHORIZED

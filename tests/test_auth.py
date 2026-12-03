@@ -3,9 +3,11 @@ from uuid import uuid4
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from src.application.dtos.auth import RegistroDTO
 from src.application.usecases.auth.login import LoginUseCase
+from src.application.usecases.auth.logout import LogoutUseCase
 from src.application.usecases.auth.registro import RegistroUseCase
 from src.domain.entities.linea import Linea
 from src.domain.entities.usuario import Usuario
@@ -16,6 +18,7 @@ from src.domain.exceptions import (
     CuentaBloqueadaError,
 )
 from src.domain.value_objects import Rol
+from src.infrastructure.security.jwt import generar_token
 from src.infrastructure.security.pin_hasher import PinHasher
 
 
@@ -152,3 +155,28 @@ def test_api_login_invalido(api):
         status.HTTP_400_BAD_REQUEST,
     )
     assert resp.data["exito"] is False
+
+
+def test_logout_marca_offline(repos):
+    uid, _ = _seed_user(repos)
+    LoginUseCase(repos.usuarios, repos.solicitudes).ejecutar("12345678", "1234")
+    LogoutUseCase(repos.usuarios).ejecutar(repos.usuarios.find_by_id(uid))
+    assert repos.usuarios.find_by_id(uid).is_online is False
+
+
+def test_api_logout(api):
+    repos, _ = api
+    uid, user = _seed_user(repos)
+    repos.usuarios.set_online(uid, True)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {generar_token(user)}")
+    resp = client.post("/api/auth/logout")
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.data["exito"] is True
+    assert repos.usuarios.find_by_id(uid).is_online is False
+
+
+def test_api_logout_sin_token(api):
+    client = APIClient()
+    resp = client.post("/api/auth/logout")
+    assert resp.status_code == status.HTTP_401_UNAUTHORIZED

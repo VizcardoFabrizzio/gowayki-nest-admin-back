@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from src.application.dtos.usuario import ActualizarRolDTO
 from src.application.usecases.usuarios.actualizar_rol import ActualizarRolUseCase
@@ -11,17 +12,18 @@ from src.application.usecases.usuarios.listar import ListarUsuariosUseCase
 from src.domain.entities.usuario import Usuario
 from src.domain.exceptions import ConflictoError, NoEncontradoError, ValidacionError
 from src.domain.value_objects import Rol
+from src.infrastructure.security.jwt import generar_token
 from src.infrastructure.security.pin_hasher import PinHasher
 
 
 def _seed(repos, rol=Rol.ADMIN, dni=None):
     uid = uuid4()
-    dni = dni or str(uid.int)[:8].rjust(8, "0")
+    dni = dni or str(70000000 + uid.int % 9999999)
     user = Usuario(
         id=uid,
-        nombre="U",
+        nombre="Rosa Quispe",
         dni=dni,
-        telefono="900000000",
+        telefono="987654321",
         email=None,
         foto_url=None,
         rol=rol,
@@ -30,6 +32,14 @@ def _seed(repos, rol=Rol.ADMIN, dni=None):
     )
     repos.usuarios.seed(user, PinHasher.hash("1234"))
     return uid
+
+
+def _jefe_client(repos, dni="78925678"):
+    uid = _seed(repos, rol=Rol.JEFE_RUTA, dni=dni)
+    user = repos.usuarios.find_by_id(uid)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {generar_token(user)}")
+    return client
 
 
 def test_listar(repos):
@@ -126,3 +136,26 @@ def test_api_actualizar_subruta_no_existe(api):
 
     resp = client.patch(f"/api/usuarios/{uuid4()}/subruta", {"subrutaId": 42}, format="json")
     assert resp.status_code == status.HTTP_404_NOT_FOUND
+
+
+def test_api_listar_usuarios_jefe_denegado(api):
+    repos, _ = api
+    client = _jefe_client(repos)
+    resp = client.get("/api/usuarios")
+    assert resp.status_code == status.HTTP_403_FORBIDDEN
+
+
+def test_api_actualizar_rol_jefe_denegado(api):
+    repos, _ = api
+    client = _jefe_client(repos)
+    objetivo = _seed(repos, rol=Rol.CHOFER, dni="71234568")
+    resp = client.patch(f"/api/usuarios/{objetivo}", {"rol": "ADMIN"}, format="json")
+    assert resp.status_code == status.HTTP_403_FORBIDDEN
+
+
+def test_api_eliminar_usuario_jefe_denegado(api):
+    repos, _ = api
+    client = _jefe_client(repos)
+    objetivo = _seed(repos, rol=Rol.CHOFER, dni="71234569")
+    resp = client.delete(f"/api/usuarios/{objetivo}")
+    assert resp.status_code == status.HTTP_403_FORBIDDEN

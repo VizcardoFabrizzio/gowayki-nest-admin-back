@@ -381,6 +381,11 @@ class FakeUsuarioRepository(UsuarioRepository):
                 bloqueado_hasta=bloqueado_hasta,
             )
 
+    def set_online(self, usuario_id: UUID, is_online: bool) -> None:
+        u = self._items.get(usuario_id)
+        if u is not None:
+            self._items[usuario_id] = replace(u, is_online=is_online)
+
     def delete(self, usuario_id: UUID) -> None:
         self._items.pop(usuario_id, None)
         self._auth.pop(usuario_id, None)

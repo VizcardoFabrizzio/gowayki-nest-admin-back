@@ -59,6 +59,10 @@ class UsuarioRepository(ABC):
         pass
 
     @abstractmethod
+    def set_online(self, usuario_id: UUID, is_online: bool) -> None:
+        pass
+
+    @abstractmethod
     def delete(self, usuario_id: UUID) -> None:
         pass
 
