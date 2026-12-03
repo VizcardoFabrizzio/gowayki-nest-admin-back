@@ -6,7 +6,7 @@ from rest_framework.views import APIView
 
 from src.application.dtos.auth import RegistroDTO
 from src.domain.entities.usuario import Usuario
-from src.infrastructure.container import login_use_case, registro_use_case
+from src.infrastructure.container import login_use_case, logout_use_case, registro_use_case
 from src.infrastructure.security.jwt import generar_token
 from src.presentation.serializers.auth import (
     AuthResponseSerializer,
@@ -51,6 +51,13 @@ class LoginView(APIView):
                 "token": token,
             }
         )
+
+
+class LogoutView(APIView):
+    @extend_schema(request=None, responses=RegistroResponseSerializer)
+    def post(self, request):
+        logout_use_case().ejecutar(request.user.usuario)
+        return Response({"exito": True, "mensaje": "Sesión cerrada."})
 
 
 class RegistroView(APIView):
