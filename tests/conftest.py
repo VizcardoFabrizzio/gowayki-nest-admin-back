@@ -5,6 +5,7 @@ import pytest
 
 import src.infrastructure.security.jwt as jwt_module
 from src.application.usecases.auth.login import LoginUseCase
+from src.application.usecases.auth.logout import LogoutUseCase
 from src.application.usecases.auth.registro import RegistroUseCase
 from src.application.usecases.lineas.actualizar import ActualizarLineaUseCase
 from src.application.usecases.lineas.crear import CrearLineaUseCase
@@ -55,6 +56,7 @@ def api(monkeypatch, repos):
     import src.presentation.views.usuario as vus
 
     va.login_use_case = lambda: LoginUseCase(r.usuarios, r.solicitudes)
+    va.logout_use_case = lambda: LogoutUseCase(r.usuarios)
     va.registro_use_case = lambda: RegistroUseCase(r.usuarios, r.solicitudes, r.lineas)
 
     vl.listar_lineas_use_case = lambda: ListarLineasUseCase(r.lineas)
