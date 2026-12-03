@@ -5,7 +5,12 @@ from uuid import uuid4
 from src.application.dtos.solicitud_registro import ResolverSolicitudDTO
 from src.domain.entities.solicitud_registro import SolicitudRegistro
 from src.domain.entities.usuario import Usuario
-from src.domain.exceptions import ConflictoError, NoEncontradoError, ValidacionError
+from src.domain.exceptions import (
+    AccesoDenegadoError,
+    ConflictoError,
+    NoEncontradoError,
+    ValidacionError,
+)
 from src.domain.repositories.linea_repository import LineaRepository
 from src.domain.repositories.solicitud_registro_repository import (
     SolicitudRegistroRepository,
@@ -25,10 +30,16 @@ class ResolverSolicitudUseCase:
         self._usuarios = usuarios
         self._lineas = lineas
 
-    def ejecutar(self, solicitud_id: int, datos: ResolverSolicitudDTO) -> SolicitudRegistro:
+    def ejecutar(
+        self,
+        solicitud_id: int,
+        datos: ResolverSolicitudDTO,
+        actor: Usuario,
+    ) -> SolicitudRegistro:
         solicitud = self._solicitudes.find_by_id(solicitud_id)
         if solicitud is None:
             raise NoEncontradoError("La solicitud no existe.")
+        self._validar_permiso(actor, solicitud)
         if solicitud.estado is not EstadoSolicitud.PENDIENTE:
             raise ConflictoError("La solicitud ya fue resuelta.")
 
@@ -117,3 +128,14 @@ class ResolverSolicitudUseCase:
             actualizado_en=ahora,
         )
         return self._solicitudes.save(resuelta)
+
+    @staticmethod
+    def _validar_permiso(actor: Usuario, solicitud: SolicitudRegistro) -> None:
+        if actor.rol is Rol.ADMIN:
+            return
+        if actor.rol is not Rol.JEFE_RUTA:
+            raise AccesoDenegadoError("No puedes resolver solicitudes.")
+        if solicitud.tipo is not TipoSolicitud.CHOFER:
+            raise AccesoDenegadoError("Solo un administrador puede resolver esta solicitud.")
+        if actor.linea_id is None or solicitud.linea_solicitada_id != actor.linea_id:
+            raise AccesoDenegadoError("No puedes resolver solicitudes de otra línea.")
