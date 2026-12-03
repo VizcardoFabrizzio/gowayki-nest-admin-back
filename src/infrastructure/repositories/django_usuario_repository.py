@@ -91,6 +91,9 @@ class DjangoUsuarioRepository(UsuarioRepository):
             bloqueado_hasta=bloqueado_hasta,
         )
 
+    def set_online(self, usuario_id: UUID, is_online: bool) -> None:
+        UsuarioModel.objects.filter(id=usuario_id).update(is_online=is_online)
+
     def delete(self, usuario_id: UUID) -> None:
         try:
             UsuarioModel.objects.filter(id=usuario_id).delete()
