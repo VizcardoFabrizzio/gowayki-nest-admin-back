@@ -2,12 +2,6 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class LoginDTO:
-    identificador: str
-    pin: str
-
-
-@dataclass(frozen=True)
 class RegistroDTO:
     nombre: str
     dni: str
