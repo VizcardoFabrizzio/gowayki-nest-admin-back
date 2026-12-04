@@ -5,7 +5,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.application.dtos.auth import RegistroDTO
-from src.domain.entities.usuario import Usuario
 from src.infrastructure.container import login_use_case, logout_use_case, registro_use_case
 from src.infrastructure.security.jwt import generar_token
 from src.presentation.serializers.auth import (
@@ -14,21 +13,7 @@ from src.presentation.serializers.auth import (
     RegistroResponseSerializer,
     RegistroSerializer,
 )
-
-
-def _usuario_json(usuario: Usuario) -> dict:
-    return {
-        "id": str(usuario.id),
-        "nombre": usuario.nombre,
-        "dni": usuario.dni,
-        "telefono": usuario.telefono,
-        "email": usuario.email,
-        "fotoUrl": usuario.foto_url,
-        "rol": usuario.rol.value,
-        "isOnline": usuario.is_online,
-        "lineaId": usuario.linea_id,
-        "lineaNombre": usuario.linea_nombre,
-    }
+from src.presentation.serializers.usuario import usuario_json
 
 
 class LoginView(APIView):
@@ -47,7 +32,7 @@ class LoginView(APIView):
             {
                 "exito": True,
                 "mensaje": "Inicio de sesión exitoso.",
-                "usuario": _usuario_json(usuario),
+                "usuario": usuario_json(usuario),
                 "token": token,
             }
         )
