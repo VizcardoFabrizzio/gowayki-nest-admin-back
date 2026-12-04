@@ -6,7 +6,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from src.application.dtos.usuario import ActualizarRolDTO
-from src.domain.entities.usuario import Usuario
 from src.infrastructure.container import (
     actualizar_rol_use_case,
     eliminar_usuario_use_case,
@@ -18,22 +17,8 @@ from src.presentation.serializers.usuario import (
     ActualizarRolSerializer,
     ActualizarSubrutaSerializer,
     UsuarioSerializer,
+    usuario_json,
 )
-
-
-def _usuario_json(usuario: Usuario) -> dict:
-    return {
-        "id": str(usuario.id),
-        "nombre": usuario.nombre,
-        "dni": usuario.dni,
-        "telefono": usuario.telefono,
-        "email": usuario.email,
-        "fotoUrl": usuario.foto_url,
-        "rol": usuario.rol.value,
-        "isOnline": usuario.is_online,
-        "lineaId": usuario.linea_id,
-        "lineaNombre": usuario.linea_nombre,
-    }
 
 
 class UsuarioListView(APIView):
@@ -42,7 +27,7 @@ class UsuarioListView(APIView):
     @extend_schema(responses=UsuarioSerializer(many=True))
     def get(self, request):
         usuarios = listar_usuarios_use_case().ejecutar()
-        return Response([_usuario_json(usuario) for usuario in usuarios])
+        return Response([usuario_json(usuario) for usuario in usuarios])
 
 
 class UsuarioDetailView(APIView):
@@ -56,7 +41,7 @@ class UsuarioDetailView(APIView):
             usuario_id,
             ActualizarRolDTO(rol=datos.validated_data["rol"]),
         )
-        return Response(_usuario_json(usuario))
+        return Response(usuario_json(usuario))
 
     @extend_schema(responses={204: None})
     def delete(self, request, usuario_id: UUID):
@@ -75,4 +60,4 @@ class UsuarioSubrutaView(APIView):
                 {"exito": False, "mensaje": "El usuario no existe."},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        return Response(_usuario_json(usuario))
+        return Response(usuario_json(usuario))
