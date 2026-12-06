@@ -15,6 +15,8 @@ def usuario_json(usuario: Usuario) -> dict:
         "isOnline": usuario.is_online,
         "lineaId": usuario.linea_id,
         "lineaNombre": usuario.linea_nombre,
+        "subrutaId": usuario.subruta_id,
+        "nombreSubruta": usuario.subruta_nombre,
     }
 
 
@@ -37,3 +39,5 @@ class UsuarioSerializer(serializers.Serializer):
     isOnline = serializers.BooleanField()
     lineaId = serializers.IntegerField(allow_null=True)
     lineaNombre = serializers.CharField(allow_null=True)
+    subrutaId = serializers.IntegerField(allow_null=True)
+    nombreSubruta = serializers.CharField(allow_null=True)
