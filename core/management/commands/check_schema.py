@@ -5,6 +5,7 @@ from src.infrastructure.models.alerta_incidencia import AlertaIncidencia
 from src.infrastructure.models.linea import Linea
 from src.infrastructure.models.punto_control import PuntoControl
 from src.infrastructure.models.solicitud_registro import SolicitudRegistro
+from src.infrastructure.models.subruta import Subruta
 from src.infrastructure.models.unidad import Unidad
 from src.infrastructure.models.usuario import Usuario
 from src.infrastructure.models.usuario_linea import UsuarioLinea
@@ -17,11 +18,17 @@ MODELOS = {
     "usuario_linea": UsuarioLinea,
     "solicitud_registro": SolicitudRegistro,
     "alerta_incidencia": AlertaIncidencia,
+    "subruta": Subruta,
 }
 
 IGNORADAS = {
-    "punto_control": {"ubicacion"},
+    "usuario": {"activo", "eliminado_en", "reactivado_en", "token_version"},
+    "linea": {"codigo"},
+    "unidad": {"subruta_id"},
+    "punto_control": {"distrito", "externo_id", "sentido", "subruta_id", "ubicacion"},
+    "solicitud_registro": {"subruta_solicitada_id"},
     "alerta_incidencia": {"ubicacion"},
+    "subruta": {"imagen"},
 }
 
 
