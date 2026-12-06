@@ -18,3 +18,5 @@ class Usuario:
     created_at: datetime
     linea_id: int | None = None
     linea_nombre: str | None = None
+    subruta_id: int | None = None
+    subruta_nombre: str | None = None
