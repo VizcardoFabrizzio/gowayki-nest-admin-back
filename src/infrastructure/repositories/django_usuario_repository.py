@@ -3,12 +3,14 @@ from uuid import UUID
 
 from django.db import IntegrityError
 
+from src.domain.entities.subruta import Subruta
 from src.domain.entities.usuario import Usuario
-from src.domain.exceptions import ConflictoError
+from src.domain.exceptions import ConflictoError, NoEncontradoError, ValidacionError
 from src.domain.repositories.usuario_repository import CredencialesUsuario, UsuarioRepository
 from src.domain.value_objects import Rol
 from src.infrastructure.mappers.usuario_mapper import UsuarioMapper
 from src.infrastructure.models.linea import Linea as LineaModel
+from src.infrastructure.models.subruta import Subruta as SubrutaModel
 from src.infrastructure.models.usuario import Usuario as UsuarioModel
 from src.infrastructure.models.usuario_linea import UsuarioLinea as UsuarioLineaModel
 
@@ -16,11 +18,21 @@ from src.infrastructure.models.usuario_linea import UsuarioLinea as UsuarioLinea
 class DjangoUsuarioRepository(UsuarioRepository):
     def find_all(self) -> list[Usuario]:
         modelos = list(UsuarioModel.objects.order_by("nombre"))
-        lineas = self._lineas_por_usuario([modelo.id for modelo in modelos])
+        asignaciones = self._asignaciones_por_usuario([modelo.id for modelo in modelos])
         usuarios = []
         for modelo in modelos:
-            linea_id, linea_nombre = lineas.get(modelo.id, (None, None))
-            usuarios.append(UsuarioMapper.to_domain(modelo, linea_id, linea_nombre))
+            linea_id, linea_nombre, subruta_id, subruta_nombre = asignaciones.get(
+                modelo.id, (None, None, None, None)
+            )
+            usuarios.append(
+                UsuarioMapper.to_domain(
+                    modelo,
+                    linea_id,
+                    linea_nombre,
+                    subruta_id,
+                    subruta_nombre,
+                )
+            )
         return usuarios
 
     def find_by_id(self, usuario_id: UUID) -> Usuario | None:
@@ -78,6 +90,18 @@ class DjangoUsuarioRepository(UsuarioRepository):
             ) from exc
         return self._to_domain(guardado)
 
+    def asignar_subruta(self, usuario_id: UUID, subruta: Subruta) -> Usuario:
+        if subruta.linea_id is None:
+            raise ValidacionError("La subruta no tiene linea asignada.")
+        UsuarioLineaModel.objects.update_or_create(
+            usuario_id=usuario_id,
+            defaults={"linea_id": subruta.linea_id, "subruta_id": subruta.id},
+        )
+        modelo = UsuarioModel.objects.filter(id=usuario_id).first()
+        if modelo is None:
+            raise NoEncontradoError("El usuario no existe.")
+        return self._to_domain(modelo)
+
     def update_login_state(
         self,
         usuario_id: UUID,
@@ -125,35 +149,66 @@ class DjangoUsuarioRepository(UsuarioRepository):
 
     @classmethod
     def _to_domain(cls, modelo: UsuarioModel) -> Usuario:
-        linea_id, linea_nombre = cls._linea_de(modelo.id)
-        return UsuarioMapper.to_domain(modelo, linea_id, linea_nombre)
+        linea_id, linea_nombre, subruta_id, subruta_nombre = cls._asignacion_de(modelo.id)
+        return UsuarioMapper.to_domain(
+            modelo,
+            linea_id,
+            linea_nombre,
+            subruta_id,
+            subruta_nombre,
+        )
 
     @staticmethod
-    def _linea_de(usuario_id: UUID) -> tuple[int | None, str | None]:
-        linea_id = (
+    def _asignacion_de(
+        usuario_id: UUID,
+    ) -> tuple[int | None, str | None, int | None, str | None]:
+        fila = (
             UsuarioLineaModel.objects.filter(usuario_id=usuario_id)
-            .values_list("linea_id", flat=True)
+            .values("linea_id", "subruta_id")
             .first()
         )
-        if linea_id is None:
-            return None, None
-        nombre = LineaModel.objects.filter(id=linea_id).values_list("nombre", flat=True).first()
-        return linea_id, nombre
+        if fila is None:
+            return None, None, None, None
+        linea_nombre = (
+            LineaModel.objects.filter(id=fila["linea_id"]).values_list("nombre", flat=True).first()
+        )
+        subruta_nombre = None
+        if fila["subruta_id"] is not None:
+            subruta_nombre = (
+                SubrutaModel.objects.filter(id=fila["subruta_id"])
+                .values_list("nombre", flat=True)
+                .first()
+            )
+        return fila["linea_id"], linea_nombre, fila["subruta_id"], subruta_nombre
 
     @staticmethod
-    def _lineas_por_usuario(ids: list[UUID]) -> dict[UUID, tuple[int | None, str | None]]:
+    def _asignaciones_por_usuario(
+        ids: list[UUID],
+    ) -> dict[UUID, tuple[int | None, str | None, int | None, str | None]]:
         if not ids:
             return {}
         filas = list(
-            UsuarioLineaModel.objects.filter(usuario_id__in=ids).values("usuario_id", "linea_id")
+            UsuarioLineaModel.objects.filter(usuario_id__in=ids).values(
+                "usuario_id", "linea_id", "subruta_id"
+            )
         )
-        nombres = dict(
+        nombres_linea = dict(
             LineaModel.objects.filter(id__in={fila["linea_id"] for fila in filas}).values_list(
                 "id", "nombre"
             )
         )
+        subruta_ids = {fila["subruta_id"] for fila in filas if fila["subruta_id"] is not None}
+        nombres_subruta = dict(
+            SubrutaModel.objects.filter(id__in=subruta_ids).values_list("id", "nombre")
+        )
         return {
-            fila["usuario_id"]: (fila["linea_id"], nombres.get(fila["linea_id"])) for fila in filas
+            fila["usuario_id"]: (
+                fila["linea_id"],
+                nombres_linea.get(fila["linea_id"]),
+                fila["subruta_id"],
+                nombres_subruta.get(fila["subruta_id"]),
+            )
+            for fila in filas
         }
 
     @staticmethod
