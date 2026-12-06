@@ -25,6 +25,7 @@ from src.application.usecases.unidades.eliminar import EliminarUnidadUseCase
 from src.application.usecases.unidades.listar import ListarUnidadesUseCase
 from src.application.usecases.unidades.listar_por_linea import ListarUnidadesPorLineaUseCase
 from src.application.usecases.usuarios.actualizar_rol import ActualizarRolUseCase
+from src.application.usecases.usuarios.actualizar_subruta import ActualizarSubrutaUseCase
 from src.application.usecases.usuarios.eliminar import EliminarUsuarioUseCase
 from src.application.usecases.usuarios.listar import ListarUsuariosUseCase
 from src.domain.entities.usuario import Usuario
@@ -91,8 +92,8 @@ def api(monkeypatch, repos):
 
     vus.listar_usuarios_use_case = lambda: ListarUsuariosUseCase(r.usuarios)
     vus.actualizar_rol_use_case = lambda: ActualizarRolUseCase(r.usuarios)
+    vus.actualizar_subruta_use_case = lambda: ActualizarSubrutaUseCase(r.usuarios, r.subrutas)
     vus.eliminar_usuario_use_case = lambda: EliminarUsuarioUseCase(r.usuarios)
-    vus.usuario_repository = lambda: r.usuarios
 
     from rest_framework.test import APIClient
 
