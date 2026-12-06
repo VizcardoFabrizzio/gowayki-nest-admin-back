@@ -19,6 +19,7 @@ from src.application.usecases.unidades.eliminar import EliminarUnidadUseCase
 from src.application.usecases.unidades.listar import ListarUnidadesUseCase
 from src.application.usecases.unidades.listar_por_linea import ListarUnidadesPorLineaUseCase
 from src.application.usecases.usuarios.actualizar_rol import ActualizarRolUseCase
+from src.application.usecases.usuarios.actualizar_subruta import ActualizarSubrutaUseCase
 from src.application.usecases.usuarios.eliminar import EliminarUsuarioUseCase
 from src.application.usecases.usuarios.listar import ListarUsuariosUseCase
 from src.domain.repositories.alerta_incidencia_repository import (
@@ -27,6 +28,7 @@ from src.domain.repositories.alerta_incidencia_repository import (
 from src.domain.repositories.linea_repository import LineaRepository
 from src.domain.repositories.punto_control_repository import PuntoControlRepository
 from src.domain.repositories.solicitud_registro_repository import SolicitudRegistroRepository
+from src.domain.repositories.subruta_repository import SubrutaRepository
 from src.domain.repositories.unidad_repository import UnidadRepository
 from src.domain.repositories.usuario_repository import UsuarioRepository
 from src.infrastructure.repositories.django_alerta_incidencia_repository import (
@@ -39,6 +41,7 @@ from src.infrastructure.repositories.django_punto_control_repository import (
 from src.infrastructure.repositories.django_solicitud_registro_repository import (
     DjangoSolicitudRegistroRepository,
 )
+from src.infrastructure.repositories.django_subruta_repository import DjangoSubrutaRepository
 from src.infrastructure.repositories.django_unidad_repository import DjangoUnidadRepository
 from src.infrastructure.repositories.django_usuario_repository import DjangoUsuarioRepository
 
@@ -49,6 +52,10 @@ def usuario_repository() -> UsuarioRepository:
 
 def solicitud_registro_repository() -> SolicitudRegistroRepository:
     return DjangoSolicitudRegistroRepository()
+
+
+def subruta_repository() -> SubrutaRepository:
+    return DjangoSubrutaRepository()
 
 
 def login_use_case() -> LoginUseCase:
@@ -73,6 +80,10 @@ def listar_usuarios_use_case() -> ListarUsuariosUseCase:
 
 def actualizar_rol_use_case() -> ActualizarRolUseCase:
     return ActualizarRolUseCase(usuario_repository())
+
+
+def actualizar_subruta_use_case() -> ActualizarSubrutaUseCase:
+    return ActualizarSubrutaUseCase(usuario_repository(), subruta_repository())
 
 
 def eliminar_usuario_use_case() -> EliminarUsuarioUseCase:
