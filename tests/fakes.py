@@ -6,9 +6,10 @@ from src.domain.entities.alerta_incidencia import AlertaIncidencia
 from src.domain.entities.linea import Linea
 from src.domain.entities.punto_control import PuntoControl
 from src.domain.entities.solicitud_registro import SolicitudRegistro
+from src.domain.entities.subruta import Subruta
 from src.domain.entities.unidad import Unidad
 from src.domain.entities.usuario import Usuario
-from src.domain.exceptions import ConflictoError
+from src.domain.exceptions import ConflictoError, NoEncontradoError
 from src.domain.repositories.alerta_incidencia_repository import (
     AlertaIncidenciaRepository,
 )
@@ -17,6 +18,7 @@ from src.domain.repositories.punto_control_repository import PuntoControlReposit
 from src.domain.repositories.solicitud_registro_repository import (
     SolicitudRegistroRepository,
 )
+from src.domain.repositories.subruta_repository import SubrutaRepository
 from src.domain.repositories.unidad_repository import UnidadRepository
 from src.domain.repositories.usuario_repository import (
     CredencialesUsuario,
@@ -33,12 +35,14 @@ class Repos:
     puntos: "FakePuntoControlRepository"
     solicitudes: "FakeSolicitudRegistroRepository"
     alertas: "FakeAlertaIncidenciaRepository"
+    subrutas: "FakeSubrutaRepository"
 
 
 def make_repos() -> Repos:
     lineas = FakeLineaRepository()
     unidades = FakeUnidadRepository(lineas)
-    usuarios = FakeUsuarioRepository(lineas)
+    subrutas = FakeSubrutaRepository()
+    usuarios = FakeUsuarioRepository(lineas, subrutas)
     puntos = FakePuntoControlRepository(lineas)
     solicitudes = FakeSolicitudRegistroRepository()
     alertas = FakeAlertaIncidenciaRepository()
@@ -49,6 +53,7 @@ def make_repos() -> Repos:
         puntos=puntos,
         solicitudes=solicitudes,
         alertas=alertas,
+        subrutas=subrutas,
     )
 
 
@@ -249,12 +254,29 @@ class FakeAlertaIncidenciaRepository(AlertaIncidenciaRepository):
         return actualizada
 
 
+class FakeSubrutaRepository(SubrutaRepository):
+    def __init__(self) -> None:
+        self._items: dict[int, Subruta] = {}
+
+    def find_by_id(self, subruta_id: int) -> Subruta | None:
+        return self._items.get(subruta_id)
+
+    def seed(self, subruta: Subruta) -> None:
+        self._items[subruta.id] = subruta
+
+
 class FakeUsuarioRepository(UsuarioRepository):
-    def __init__(self, lineas: FakeLineaRepository) -> None:
+    def __init__(
+        self,
+        lineas: FakeLineaRepository,
+        subrutas: FakeSubrutaRepository,
+    ) -> None:
         self._items: dict[UUID, Usuario] = {}
         self._auth: dict[UUID, CredencialesUsuario] = {}
         self._lineas_rel: dict[UUID, int | None] = {}
+        self._subrutas_rel: dict[UUID, int] = {}
         self._lineas = lineas
+        self._subrutas = subrutas
 
     def _linea_info(self, usuario_id: UUID) -> tuple[int | None, str | None]:
         linea_id = self._lineas_rel.get(usuario_id)
@@ -265,7 +287,9 @@ class FakeUsuarioRepository(UsuarioRepository):
 
     def _to_domain(self, usuario: Usuario) -> Usuario:
         linea_id, linea_nombre = self._linea_info(usuario.id)
-        # rebuild with linea info
+        subruta_id = self._subrutas_rel.get(usuario.id)
+        subruta = self._subrutas.find_by_id(subruta_id) if subruta_id is not None else None
+        # rebuild with linea and subruta info
         return Usuario(
             id=usuario.id,
             nombre=usuario.nombre,
@@ -278,6 +302,8 @@ class FakeUsuarioRepository(UsuarioRepository):
             created_at=usuario.created_at,
             linea_id=linea_id,
             linea_nombre=linea_nombre,
+            subruta_id=subruta_id,
+            subruta_nombre=subruta.nombre if subruta else None,
         )
 
     def find_all(self) -> list[Usuario]:
@@ -350,6 +376,15 @@ class FakeUsuarioRepository(UsuarioRepository):
         # if usuario has linea_id attribute? entity has linea_id; but save uses param
         return self._to_domain(usuario)
 
+    def asignar_subruta(self, usuario_id: UUID, subruta: Subruta) -> Usuario:
+        self._subrutas_rel[usuario_id] = subruta.id
+        if usuario_id not in self._lineas_rel and subruta.linea_id is not None:
+            self._lineas_rel[usuario_id] = subruta.linea_id
+        usuario = self._items.get(usuario_id)
+        if usuario is None:
+            raise NoEncontradoError("El usuario no existe.")
+        return self._to_domain(usuario)
+
     def update_login_state(
         self,
         usuario_id: UUID,
@@ -371,6 +406,8 @@ class FakeUsuarioRepository(UsuarioRepository):
                 created_at=u.created_at,
                 linea_id=u.linea_id,
                 linea_nombre=u.linea_nombre,
+                subruta_id=u.subruta_id,
+                subruta_nombre=u.subruta_nombre,
             )
         if usuario_id in self._auth:
             prev = self._auth[usuario_id]
@@ -390,6 +427,7 @@ class FakeUsuarioRepository(UsuarioRepository):
         self._items.pop(usuario_id, None)
         self._auth.pop(usuario_id, None)
         self._lineas_rel.pop(usuario_id, None)
+        self._subrutas_rel.pop(usuario_id, None)
 
     def count_admins(self) -> int:
         return sum(1 for u in self._items.values() if u.rol == Rol.ADMIN)
@@ -419,7 +457,13 @@ class FakeUsuarioRepository(UsuarioRepository):
         return False
 
     # helper for tests to seed auth
-    def seed(self, usuario: Usuario, pin_hash: str, linea_id: int | None = None) -> None:
+    def seed(
+        self,
+        usuario: Usuario,
+        pin_hash: str,
+        linea_id: int | None = None,
+        subruta_id: int | None = None,
+    ) -> None:
         self._items[usuario.id] = usuario
         self._auth[usuario.id] = CredencialesUsuario(
             id=usuario.id,
@@ -429,6 +473,8 @@ class FakeUsuarioRepository(UsuarioRepository):
         )
         if linea_id is not None:
             self._lineas_rel[usuario.id] = linea_id
+        if subruta_id is not None:
+            self._subrutas_rel[usuario.id] = subruta_id
 
 
 # wire has_unidades to use unidades repo
