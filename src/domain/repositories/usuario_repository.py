@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from src.domain.entities.subruta import Subruta
 from src.domain.entities.usuario import Usuario
 
 
@@ -46,6 +47,10 @@ class UsuarioRepository(ABC):
         pin_hash: str | None = None,
         linea_id: int | None = None,
     ) -> Usuario:
+        pass
+
+    @abstractmethod
+    def asignar_subruta(self, usuario_id: UUID, subruta: Subruta) -> Usuario:
         pass
 
     @abstractmethod
