@@ -9,6 +9,8 @@ class UsuarioMapper:
         modelo: UsuarioModel,
         linea_id: int | None = None,
         linea_nombre: str | None = None,
+        subruta_id: int | None = None,
+        subruta_nombre: str | None = None,
     ) -> Usuario:
         return Usuario(
             id=modelo.id,
@@ -22,6 +24,8 @@ class UsuarioMapper:
             created_at=modelo.created_at,
             linea_id=linea_id,
             linea_nombre=linea_nombre,
+            subruta_id=subruta_id,
+            subruta_nombre=subruta_nombre,
         )
 
     @staticmethod
