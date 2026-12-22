@@ -1,5 +1,9 @@
 # Gowayki Nest — Backend del panel
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Demostración del panel" width="820" />
+</p>
+
 API REST del panel de administración de Gowayki Nest. Está construida con Django y Django REST Framework.
 
 ## Tecnologías
