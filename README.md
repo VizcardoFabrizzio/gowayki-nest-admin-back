@@ -1,5 +1,13 @@
 # Gowayki Nest — Backend del panel
 
+<div align="center">
+
+<img src="docs/demo.gif" alt="Demostración del panel Wayki Nest" width="820" />
+
+<sub>Panel administrador Wayki Nest · Frontend React que consume esta API</sub>
+
+</div>
+
 API REST del panel de administración de Gowayki Nest. Está construida con Django y Django REST Framework.
 
 ## Tecnologías
